@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>เกมล่าฟองน้ำ คำ ห นำ</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@400;700&display=swap');
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
+        body { 
+            margin: 0; padding: 0; overflow: hidden; 
+            font-family: 'Kanit', sans-serif; 
+            background: #0077b6;
+            height: 100vh; width: 100vw;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        /* พื้นหลังภาพทะเลจาก AI */
+        #bg-layer {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url('https://img.pikbest.com/ai/illus_our/20230425/1ab713bd780c30dc136b25c83b552e3c.jpg!w700wp');
+            background-size: cover; background-position: center; z-index: -1;
+        }
+
+        /* หน้าจอเมนู (Login / Result) */
+        .screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            display: none; flex-direction: column; justify-content: center; align-items: center;
+            background: rgba(0, 48, 96, 0.5); z-index: 1000;
+        }
+        .active { display: flex; }
+
+        .card {
+            background: rgba(255, 255, 255, 0.95); padding: 30px; border-radius: 25px;
+            text-align: center; width: 90%; max-width: 420px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.4);
+            border: 4px solid #00b4d8;
+        }
+
+        h1 { color: #0077b6; margin-top: 0; font-size: 28px; }
+        p { color: #444; font-size: 18px; line-height: 1.5; }
+
+        input {
+            width: 100%; padding: 15px; font-size: 20px;
+            margin: 20px 0; border: 2px solid #00b4d8; border-radius: 12px;
+            font-family: 'Kanit', sans-serif; text-align: center; outline: none;
+        }
+
+        .btn-main {
+            width: 100%; padding: 15px; font-size: 22px;
+            background: #2ecc71; color: white; border: none;
+            border-radius: 12px; cursor: pointer; font-weight: bold;
+            transition: 0.3s;
+        }
+        .btn-main:hover { background: #27ae60; transform: scale(1.05); }
+
+        /* ส่วนแสดงผลระหว่างเล่น (UI) */
+        #game-ui {
+            position: fixed; top: 20px; width: 100%;
+            display: none; justify-content: space-around; z-index: 500;
+            pointer-events: none;
+        }
+        .info-box {
+            background: rgba(255, 255, 255, 0.9); padding: 10px 20px;
+            border-radius: 15px; font-weight: bold; color: #023e8a;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2); font-size: 20px;
+        }
+
+        /* สไตล์ฟองน้ำ */
+        .word {
+            position: absolute; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(255, 255, 255, 0.45); border: 2px solid rgba(255, 255, 255, 0.8);
+            color: #004080; font-weight: bold; cursor: pointer;
+            box-shadow: inset 0 0 15px white, 0 5px 15px rgba(0,0,0,0.1);
+            z-index: 10; user-select: none;
+            transition: transform 0.15s, opacity 0.2s;
+        }
+        /* แสงเงาสะท้อนในฟอง */
+        .word::before {
+            content: ''; position: absolute; top: 15%; left: 15%;
+            width: 25%; height: 15%; background: rgba(255,255,255,0.6);
+            border-radius: 50%;
+        }
+
+        @keyframes sway {
+            0%, 100% { transform: translateX(-10px); }
+            50% { transform: translateX(10px); }
+        }
+        .swaying { animation: sway 3s ease-in-out infinite; }
+
+    </style>
+</head>
+<body>
+
+    <div id="bg-layer"></div>
+
+    <div id="login-screen" class="screen active">
+        <div class="card">
+            <h1>🫧 นักล่าฟองน้ำ ห นำ</h1>
+            <p>เลือกยิงเฉพาะฟองที่มี <b>"ห นำ"</b><br>มีเวลาให้ 3 นาที สู้ๆ นะ!</p>
+            <input type="text" id="player-input" placeholder="พิมพ์ชื่อของคุณ..." maxlength="15">
+            <button class="btn-main" id="start-btn">เริ่มภารกิจ!</button>
+        </div>
+    </div>
+
+    <div id="game-ui">
+        <div class="info-box">👤 <span id="ui-name"></span></div>
+        <div class="info-box">⏰ <span id="ui-timer">03:00</span></div>
+        <div class="info-box">⭐ <span id="ui-score">0</span></div>
+    </div>
+
+    <div id="game-container" style="position:fixed; top:0; left:0; width:100%; height:100%; display:none; overflow:hidden;"></div>
+
+    <div id="result-screen" class="screen">
+        <div class="card">
+            <h1>🏁 จบภารกิจ!</h1>
+            <h2 id="res-name" style="color:#0077b6;"></h2>
+            <p>คะแนนรวมของคุณคือ</p>
+            <h1 id="res-score" style="font-size: 70px; color:#2ecc71; margin:10px 0;">0</h1>
+            <button class="btn-main" onclick="location.reload()">เล่นอีกครั้ง</button>
+        </div>
+    </div>
+
+<script>
+    // อ้างอิง Element
+    const startBtn = document.getElementById('start-btn');
+    const playerInput = document.getElementById('player-input');
+    const loginScreen = document.getElementById('login-screen');
+    const gameUI = document.getElementById('game-ui');
+    const gameContainer = document.getElementById('game-container');
+    const resultScreen = document.getElementById('result-screen');
+
+    let score = 0;
+    let timeLeft = 180; // 3 นาที
+    let gameActive = false;
+    let spawnInterval, timerInterval;
+
+    const wordsH = ["หมี", "หมู", "หนู", "แหวน", "หน้า", "หรูหรา", "หลับ", "หญิง", "หยิบ", "หวัง", "หมอ", "หนี", "หลวง", "ใหม่", "หวาน", "หลาน", "หลาก"];
+    const wordsN = ["กา", "ไป", "กิน", "เดิน", "แมว", "บ้าน", "รัก", "น้ำ", "ดี", "ครู", "โต๊ะ", "ปลา", "ดู", "จาน", "นอน"];
+
+    // ฟังก์ชันเริ่มเกม
+    function startGame() {
+        const name = playerInput.value.trim();
+        if (name === "") {
+            alert("กรุณาใส่ชื่อก่อนเริ่มเล่นนะครับ");
+            return;
+        }
+
+        // ตั้งค่า UI
+        document.getElementById('ui-name').innerText = name;
+        loginScreen.classList.remove('active');
+        gameUI.style.display = 'flex';
+        gameContainer.style.display = 'block';
+
+        // รีเซ็ตค่า
+        score = 0;
+        timeLeft = 180;
+        gameActive = true;
+        document.getElementById('ui-score').innerText = score;
+        
+        // เริ่ม Timer และการสร้างฟอง
+        spawnInterval = setInterval(createBubble, 850);
+        timerInterval = setInterval(updateTimer, 1000);
+    }
+
+    // ผูก Event ให้ปุ่ม (รองรับทั้ง Click และ Touch)
+    startBtn.addEventListener('click', startGame);
+
+    function updateTimer() {
+        if (!gameActive) return;
+        timeLeft--;
+        const mins = Math.floor(timeLeft / 60);
+        const secs = timeLeft % 60;
+        document.getElementById('ui-timer').innerText = 
+            `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        
+        if (timeLeft <= 0) endGame();
+    }
+
+    function createBubble() {
+        if (!gameActive) return;
+
+        const isH = Math.random() > 0.4;
+        const txt = isH ? wordsH[Math.floor(Math.random() * wordsH.length)] : wordsN[Math.floor(Math.random() * wordsN.length)];
+
+        const bubble = document.createElement('div');
+        bubble.className = 'word swaying';
+        bubble.innerText = txt;
+        
+        const size = 80 + Math.random() * 40;
+        bubble.style.width = size + 'px';
+        bubble.style.height = size + 'px';
+        bubble.style.fontSize = (size * 0.28) + 'px';
+        bubble.style.left = Math.random() * (window.innerWidth - size - 20) + 10 + 'px';
+        bubble.style.bottom = '-120px';
+        
+        gameContainer.appendChild(bubble);
+
+        let pos = -120;
+        const speed = 1.8 + Math.random() * 2.5 + (score / 300);
+
+        const moveBub = setInterval(() => {
+            if (!gameActive) {
+                clearInterval(moveBub);
+                bubble.remove();
+                return;
+            }
+            pos += speed;
+            bubble.style.bottom = pos + 'px';
+            if (pos > window.innerHeight) {
+                clearInterval(moveBub);
+                bubble.remove();
+            }
+        }, 20);
+
+        // ฟังการยิง (PointerDown ดีที่สุดสำหรับทุกอุปกรณ์)
+        bubble.addEventListener('pointerdown', function(e) {
+            e.preventDefault();
+            if (!gameActive) return;
+
+            if (isH) {
+                score += 10;
+                this.style.background = "rgba(46, 204, 113, 0.8)";
+            } else {
+                score -= 5;
+                this.style.background = "rgba(231, 76, 60, 0.8)";
+            }
+            
+            document.getElementById('ui-score').innerText = score;
+            this.style.transform = "scale(1.6)";
+            this.style.opacity = "0";
+            this.style.pointerEvents = "none"; // ป้องกันการกดย้ำ
+
+            setTimeout(() => {
+                clearInterval(moveBub);
+                this.remove();
+            }, 150);
+        });
+    }
+
+    function endGame() {
+        gameActive = false;
+        clearInterval(spawnInterval);
+        clearInterval(timerInterval);
+        
+        // ล้างฟองน้ำที่เหลือ
+        gameContainer.innerHTML = "";
+        gameContainer.style.display = 'none';
+        gameUI.style.display = 'none';
+        
+        // แสดงผลลัพธ์
+        document.getElementById('res-name').innerText = "คุณ " + playerInput.value;
+        document.getElementById('res-score').innerText = score;
+        resultScreen.classList.add('active');
+    }
+</script>
+</body>
+</html>
